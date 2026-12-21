@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus ML Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Prism for Code Highlighting -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #0b0f19; color: #e2e8f0; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards; opacity: 0; transform: translateY(10px); }
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+
+        /* Glassmorphism */
+        .glass-card {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        /* Stepper */
+        .step-pill {
+            display: flex; align-items: center; gap: 8px;
+            padding: 8px 16px; border-radius: 99px;
+            font-size: 0.85rem; font-weight: 600;
+            color: #64748b; background: rgba(30, 41, 59, 0.3);
+            border: 1px solid transparent;
+            transition: all 0.3s ease;
+        }
+        .step-pill.active {
+            color: #38bdf8; background: rgba(56, 189, 248, 0.1);
+            border-color: rgba(56, 189, 248, 0.2);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.15);
+        }
+        .step-pill.completed {
+            color: #10b981; background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.2);
+        }
+
+        /* Gradient Text */
+        .text-gradient {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            background-clip: text; /* FIX: Added standard property */
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-glow {
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+            transition: all 0.3s;
+        }
+        .btn-glow:hover {
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.5);
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden selection:bg-sky-500/30">
+
+    <!-- Top Bar -->
+    <header class="h-16 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md flex items-center justify-between px-6 z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-900/50">
+                <i class="fa-solid fa-cube text-white text-sm"></i>
+            </div>
+            <h1 class="font-bold text-lg tracking-tight">Nexus <span class="font-light text-slate-400">ML Studio</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700">
+                <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+                <span class="text-xs text-slate-400 font-mono" id="session-display">Connecting...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex-1 flex overflow-hidden">
+        
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 border-r border-slate-800 bg-slate-900/50 hidden md:flex flex-col p-4 gap-2 overflow-y-auto">
+            <div class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 px-2">Pipeline Steps</div>
+            
+            <button onclick="navTo(1)" id="nav-1" class="step-pill w-full">
+                <i class="fa-solid fa-cloud-upload"></i> Upload Data
+            </button>
+            <button onclick="navTo(2)" id="nav-2" class="step-pill w-full">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Preprocess
+            </button>
+            <button onclick="navTo(3)" id="nav-3" class="step-pill w-full">
+                <i class="fa-solid fa-brain"></i> Train Models
+            </button>
+            <button onclick="navTo(4)" id="nav-4" class="step-pill w-full">
+                <i class="fa-solid fa-chart-pie"></i> Evaluation
+            </button>
+            <button onclick="navTo(5)" id="nav-5" class="step-pill w-full">
+                <i class="fa-solid fa-bolt"></i> Live Test
+            </button>
+            <button onclick="navTo(6)" id="nav-6" class="step-pill w-full">
+                <i class="fa-solid fa-code"></i> Get Code
+            </button>
+            <button onclick="navTo(7)" id="nav-7" class="step-pill w-full">
+                <i class="fa-solid fa-magnifying-glass-chart"></i> Explainability
+            </button>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 overflow-y-auto relative p-8 bg-gradient-to-br from-[#0b0f19] to-[#0f172a]">
+            
+            <!-- STEP 1: UPLOAD -->
+            <section id="view-1" class="fade-in max-w-3xl mx-auto">
+                <div class="text-center mb-10">
+                    <h2 class="text-3xl font-bold mb-3 text-white">Let's start with your data</h2>
+                    <p class="text-slate-400">Upload a CSV or Excel file containing your text data and labels.</p>
+                </div>
+
+                <div class="glass-card p-12 border-2 border-dashed border-slate-700 hover:border-sky-500 transition-all cursor-pointer group text-center" onclick="document.getElementById('file-input').click()">
+                    <div class="w-16 h-16 rounded-full bg-slate-800 group-hover:bg-sky-500/20 flex items-center justify-center mx-auto mb-4 transition-colors">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-400 group-hover:text-sky-400"></i>
+                    </div>
+                    <h3 class="text-lg font-semibold text-white">Click to upload or drag and drop</h3>
+                    <p class="text-sm text-slate-500 mt-2">.CSV or .XLSX files (Max 5MB)</p>
+                    <input type="file" id="file-input" class="hidden" onchange="uploadFile(this.files[0])">
+                </div>
+            </section>
+
+            <!-- STEP 2: PREPROCESS -->
+            <section id="view-2" class="hidden fade-in max-w-5xl mx-auto">
+                <div class="mb-8">
+                    <h2 class="text-2xl font-bold text-white mb-2">Data Preparation</h2>
+                    <p class="text-slate-400">We'll clean your text and identify the input/output columns automatically.</p>
+                </div>
+
+                <div class="glass-card p-6 mb-6 flex gap-4 items-end">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Describe your task (Optional)</label>
+                        <input type="text" id="task-input" placeholder="e.g. 'Classify customer sentiment' or 'Detect spam emails'" 
+                               class="w-full bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-3 text-white focus:border-sky-500 focus:outline-none transition-colors">
+                    </div>
+                    <button onclick="runPreprocessing()" class="bg-sky-600 hover:bg-sky-500 text-white px-6 py-3 rounded-lg font-semibold transition-colors">
+                        <i class="fa-solid fa-gear mr-2"></i> Process Data
+                    </button>
+                </div>
+
+                <div id="preprocess-results" class="hidden space-y-6">
+                    <!-- Stats Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="glass-card p-4 text-center">
+                            <div class="text-3xl font-bold text-white" id="stat-original">-</div>
+                            <div class="text-xs text-slate-500 font-bold uppercase mt-1">Total Rows</div>
+                        </div>
+                        <div class="glass-card p-4 text-center">
+                            <div class="text-3xl font-bold text-rose-400" id="stat-removed">-</div>
+                            <div class="text-xs text-slate-500 font-bold uppercase mt-1">Cleaned Out</div>
+                        </div>
+                        <div class="glass-card p-4 text-center">
+                            <div class="text-3xl font-bold text-emerald-400" id="stat-train">-</div>
+                            <div class="text-xs text-slate-500 font-bold uppercase mt-1">Training Set</div>
+                        </div>
+                        <div class="glass-card p-4 text-center">
+                            <div class="text-3xl font-bold text-indigo-400" id="stat-test">-</div>
+                            <div class="text-xs text-slate-500 font-bold uppercase mt-1">Test Set</div>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Table -->
+                    <div class="glass-card p-6">
+                        <h3 class="text-sm font-bold text-sky-400 mb-4 uppercase tracking-wider">Before vs After Cleaning</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-sm" id="clean-table">
+                                <!-- Populated by JS -->
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-end">
+                        <button onclick="navTo(3)" class="bg-white text-slate-900 px-6 py-2 rounded-lg font-bold hover:bg-slate-200 transition">Next Step <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 3: TRAIN -->
+            <section id="view-3" class="hidden fade-in max-w-4xl mx-auto">
+                <div class="text-center mb-10">
+                    <h2 class="text-2xl font-bold text-white mb-2">Model Training Arena</h2>
+                    <p class="text-slate-400">We train multiple algorithms (LogReg, SVM, Naive Bayes, Random Forest) with Hyperparameter tuning to find the champion.</p>
+                </div>
+
+                <div id="train-start-view" class="text-center py-10">
+                    <button onclick="runTraining()" class="btn-glow bg-gradient-to-r from-sky-500 to-indigo-600 text-white px-10 py-4 rounded-xl font-bold text-lg">
+                        <i class="fa-solid fa-rocket mr-2"></i> Launch Training
+                    </button>
+                </div>
+
+                <div id="training-loader" class="hidden text-center py-20">
+                    <div class="relative w-24 h-24 mx-auto mb-6">
+                        <div class="absolute inset-0 border-4 border-slate-700 rounded-full"></div>
+                        <div class="absolute inset-0 border-4 border-sky-500 rounded-full border-t-transparent animate-spin"></div>
+                    </div>
+                    <h3 class="text-xl font-bold text-white mb-2">Training in progress...</h3>
+                    <p class="text-slate-400 text-sm">Optimizing hyperparameters & Cross-validating</p>
+                </div>
+
+                <div id="training-results" class="hidden space-y-4">
+                    <div class="glass-card p-1 overflow-hidden">
+                        <div class="bg-slate-800/50 px-6 py-3 border-b border-slate-700 flex justify-between">
+                            <span class="font-bold text-slate-300">Leaderboard</span>
+                            <span class="text-xs text-slate-500 uppercase font-bold tracking-wider mt-1">Sorted by F1 Score</span>
+                        </div>
+                        <div id="leaderboard-container" class="divide-y divide-slate-800">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                    <div class="flex justify-end mt-6">
+                        <button onclick="navTo(4)" class="bg-white text-slate-900 px-6 py-2 rounded-lg font-bold hover:bg-slate-200 transition">Evaluate Best Model <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 4: EVALUATE -->
+            <section id="view-4" class="hidden fade-in max-w-6xl mx-auto">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Performance Metrics</h2>
+                        <p class="text-slate-400">Detailed breakdown of the champion model on unseen test data.</p>
+                    </div>
+                    <button onclick="runEvaluation()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium border border-slate-700">Refresh Metrics</button>
+                </div>
+
+                <div id="eval-content" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Confusion Matrix -->
+                    <div class="glass-card p-6">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase mb-6">Confusion Matrix</h3>
+                        <div id="cm-container" class="grid gap-1 text-xs place-content-center"></div>
+                    </div>
+
+                    <!-- Classification Report -->
+                    <div class="glass-card p-6">
+                        <h3 class="text-sm font-bold text-slate-400 uppercase mb-6">Classification Report</h3>
+                        <div id="report-container" class="font-mono text-xs space-y-3"></div>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end mt-8">
+                    <button onclick="navTo(5)" class="bg-white text-slate-900 px-6 py-2 rounded-lg font-bold hover:bg-slate-200 transition">Test Live <i class="fa-solid fa-arrow-right ml-2"></i></button>
+                </div>
+            </section>
+
+            <!-- STEP 5: TEST -->
+            <section id="view-5" class="hidden fade-in max-w-2xl mx-auto">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-bold text-white">Live Playground</h2>
+                    <p class="text-slate-400">Test the model with your own text inputs.</p>
+                </div>
+
+                <div class="glass-card p-6">
+                    <textarea id="test-input" class="w-full bg-slate-900/50 border border-slate-700 rounded-xl p-4 text-slate-200 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none h-40 resize-none transition-all placeholder-slate-600" placeholder="Paste text here to analyze..."></textarea>
+                    
+                    <div class="flex justify-between items-center mt-4">
+                        <div id="test-result" class="opacity-0 transition-opacity duration-300">
+                             <!-- Result -->
+                        </div>
+                        <button onclick="runTest()" class="bg-sky-600 hover:bg-sky-500 text-white px-8 py-2 rounded-lg font-bold shadow-lg shadow-sky-900/30">Predict</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- STEP 6: CODE & DOWNLOAD -->
+            <section id="view-6" class="hidden fade-in max-w-5xl mx-auto h-full flex flex-col">
+                <div class="mb-6 flex justify-between items-end">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Export & Integration</h2>
+                        <p class="text-slate-400">Get the standalone Python code to train and run this model anywhere.</p>
+                    </div>
+                    <button onclick="downloadBundle()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-lg font-bold shadow-lg shadow-emerald-900/20 flex items-center gap-2">
+                        <i class="fa-solid fa-file-zipper"></i> Download Bundle (.zip)
+                    </button>
+                </div>
+
+                <div class="flex-1 min-h-0 flex gap-6">
+                    <!-- Train Code Preview -->
+                    <div class="flex-1 glass-card flex flex-col overflow-hidden">
+                        <div class="bg-slate-800/80 px-4 py-2 border-b border-slate-700 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-300">train_model.py</span>
+                            <i class="fa-brands fa-python text-slate-500"></i>
+                        </div>
+                        <div class="flex-1 overflow-auto bg-[#0d0d0d] p-4 text-xs">
+                            <pre><code class="language-python" id="code-train-preview">Loading...</code></pre>
+                        </div>
+                    </div>
+
+                    <!-- Inference Code Preview -->
+                    <div class="flex-1 glass-card flex flex-col overflow-hidden">
+                        <div class="bg-slate-800/80 px-4 py-2 border-b border-slate-700 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-300">inference.py</span>
+                            <i class="fa-brands fa-python text-slate-500"></i>
+                        </div>
+                        <div class="flex-1 overflow-auto bg-[#0d0d0d] p-4 text-xs">
+                            <pre><code class="language-python" id="code-predict-preview">Loading...</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+             <!-- STEP 7: XAI -->
+             <section id="view-7" class="hidden fade-in max-w-6xl mx-auto">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white">Model Explainability</h2>
+                        <p class="text-slate-400">Discover which words influence the model's decisions the most.</p>
+                    </div>
+                    <button onclick="runXAI()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-6 py-2 rounded-lg font-bold">Analyze Features</button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="glass-card p-6">
+                        <h3 class="text-sky-400 font-bold mb-6 text-sm uppercase tracking-wide">Global Top Features</h3>
+                        <canvas id="chart-global"></canvas>
+                    </div>
+                    <div class="glass-card p-6">
+                        <h3 class="text-sky-400 font-bold mb-6 text-sm uppercase tracking-wide">Local Prediction Impact</h3>
+                        <div id="local-placeholder" class="text-center text-slate-600 py-10 text-sm">Run a prediction in the "Live Test" tab first.</div>
+                        <canvas id="chart-local"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:5000/api';
+        let sessionId = localStorage.getItem('nexus_ml_sess') || 'sess_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('nexus_ml_sess', sessionId);
+        document.getElementById('session-display').innerText = `ID: ${sessionId.substr(0,8)}...`;
+        
+        let charts = {};
+
+        function navTo(step) {
+            // Update Sidebar
+            document.querySelectorAll('.step-pill').forEach((el, idx) => {
+                const s = idx + 1;
+                el.classList.remove('active', 'completed');
+                if(s < step) el.classList.add('completed');
+                if(s === step) el.classList.add('active');
+            });
+
+            // Update Views
+            document.querySelectorAll('section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${step}`).classList.remove('hidden');
+
+            // Trigger specifics
+            if(step === 6) loadCodePreview();
+        }
+
+        // --- API CALLS ---
+
+        async function uploadFile(file) {
+            if(!file) return;
+            const btn = document.querySelector('.glass-card');
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-3xl text-sky-500"></i><p class="mt-2 text-slate-400">Uploading...</p>`;
+            
+            const fd = new FormData();
+            fd.append('file', file);
+            
+            try {
+                const res = await fetch(`${API_URL}/upload`, { headers: {'X-Session-ID': sessionId}, method:'POST', body:fd });
+                const data = await res.json();
+                
+                if(data.error) throw new Error(data.error);
+                
+                setTimeout(() => navTo(2), 800);
+            } catch(e) {
+                alert(e.message);
+                location.reload();
+            }
+        }
+
+        async function runPreprocessing() {
+            const task = document.getElementById('task-input').value;
+            const res = await fetch(`${API_URL}/preprocess`, { 
+                headers: {'X-Session-ID': sessionId, 'Content-Type':'application/json'}, 
+                method:'POST', body: JSON.stringify({task}) 
+            });
+            const data = await res.json();
+            if(data.error) return alert(data.error);
+
+            // Stats
+            document.getElementById('stat-original').innerText = data.stats.original_rows;
+            document.getElementById('stat-removed').innerText = data.stats.rows_removed;
+            document.getElementById('stat-train').innerText = data.stats.training_samples;
+            document.getElementById('stat-test').innerText = data.stats.testing_samples;
+
+            // Table
+            const table = document.getElementById('clean-table');
+            table.innerHTML = `
+                <thead class="text-xs text-slate-500 font-bold uppercase bg-slate-800/50">
+                    <tr><th class="p-3">Original Text</th><th class="p-3 text-emerald-500">Cleaned Text</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                    ${data.preview_clean.map(r => `
+                        <tr class="hover:bg-slate-800/30 transition">
+                            <td class="p-3 text-slate-400 truncate max-w-xs text-xs">${Object.values(r)[0]}</td>
+                            <td class="p-3 text-slate-200 truncate max-w-xs text-xs font-mono">${r.cleaned_text}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>`;
+
+            document.getElementById('preprocess-results').classList.remove('hidden');
+        }
+
+        async function runTraining() {
+            document.getElementById('train-start-view').classList.add('hidden');
+            document.getElementById('training-loader').classList.remove('hidden');
+            
+            const res = await fetch(`${API_URL}/train`, { headers: {'X-Session-ID': sessionId}, method:'POST' });
+            const data = await res.json();
+            
+            document.getElementById('training-loader').classList.add('hidden');
+            
+            if(data.error) return alert(data.error);
+
+            document.getElementById('training-results').classList.remove('hidden');
+            document.getElementById('leaderboard-container').innerHTML = data.leaderboard.map((m, i) => `
+                <div class="p-4 flex items-center justify-between ${i===0 ? 'bg-sky-500/10' : ''}">
+                    <div class="flex items-center gap-4">
+                        <div class="w-8 h-8 flex items-center justify-center rounded-lg font-bold ${i===0 ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/50' : 'bg-slate-800 text-slate-500'}">
+                            ${i+1}
+                        </div>
+                        <div>
+                            <div class="font-bold text-white ${i===0 ? 'text-sky-300' : ''}">${m.model}</div>
+                            <div class="text-[10px] text-slate-500 font-mono hidden md:block">Params: ${m.params.substring(0, 50)}...</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xl font-bold ${i===0 ? 'text-sky-400' : 'text-slate-400'}">${m.f1}%</div>
+                        <div class="text-[10px] uppercase text-slate-600 font-bold">F1 Score</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function runEvaluation() {
+            const res = await fetch(`${API_URL}/evaluate`, { headers: {'X-Session-ID': sessionId} });
+            const data = await res.json();
+            if(data.error) return alert(data.error);
+
+            document.getElementById('eval-content').classList.remove('hidden');
+            
+            // CM
+            const cmDiv = document.getElementById('cm-container');
+            const size = data.labels.length;
+            cmDiv.style.gridTemplateColumns = `auto repeat(${size}, 1fr)`;
+            cmDiv.innerHTML = `<div></div>` + data.labels.map(l => `<div class="text-center p-1 text-[10px] uppercase text-slate-500">${l}</div>`).join('');
+            
+            let maxVal = Math.max(...data.confusion_matrix.flat());
+            data.confusion_matrix.forEach((row, i) => {
+                cmDiv.innerHTML += `<div class="text-right pr-2 text-[10px] text-slate-500 flex items-center justify-end">${data.labels[i]}</div>`;
+                row.forEach(val => {
+                    const alpha = val / (maxVal || 1);
+                    const bg = alpha > 0 ? `rgba(56, 189, 248, ${Math.max(0.15, alpha)})` : 'rgba(30,41,59,0.5)';
+                    const color = alpha > 0.5 ? 'white' : '#94a3b8';
+                    cmDiv.innerHTML += `<div class="h-10 flex items-center justify-center rounded font-bold" style="background: ${bg}; color: ${color}">${val}</div>`;
+                });
+            });
+
+            // Report
+            const repDiv = document.getElementById('report-container');
+            repDiv.innerHTML = `<div class="grid grid-cols-4 text-slate-500 border-b border-slate-700 pb-2 mb-2">
+                <span>Class</span><span>Precision</span><span>Recall</span><span>F1</span>
+            </div>`;
+            
+            for (const [key, val] of Object.entries(data.report)) {
+                if(typeof val === 'object' && key !== 'accuracy') {
+                    repDiv.innerHTML += `<div class="grid grid-cols-4 text-slate-300 hover:bg-slate-800/50 p-1 rounded">
+                        <span class="truncate pr-2 text-sky-400">${key}</span>
+                        <span>${(val.precision*100).toFixed(0)}%</span>
+                        <span>${(val.recall*100).toFixed(0)}%</span>
+                        <span>${(val['f1-score']*100).toFixed(0)}%</span>
+                    </div>`;
+                }
+            }
+        }
+
+        async function runTest() {
+            const text = document.getElementById('test-input').value;
+            if(!text) return;
+            const res = await fetch(`${API_URL}/test`, { 
+                headers: {'X-Session-ID': sessionId, 'Content-Type':'application/json'}, 
+                method:'POST', body: JSON.stringify({text})
+            });
+            const data = await res.json();
+            
+            const resultDiv = document.getElementById('test-result');
+            resultDiv.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <div class="text-right">
+                        <div class="text-xs text-slate-500 uppercase font-bold">Prediction</div>
+                        <div class="text-xl font-bold text-white">${data.prediction}</div>
+                    </div>
+                    <div class="w-px h-8 bg-slate-700 mx-2"></div>
+                     <div>
+                        <div class="text-xs text-slate-500 uppercase font-bold">Confidence</div>
+                        <div class="text-lg font-mono text-emerald-400">${data.confidence}%</div>
+                    </div>
+                </div>`;
+            resultDiv.classList.remove('opacity-0');
+        }
+
+        async function loadCodePreview() {
+            const res = await fetch(`${API_URL}/code_preview`, { headers: {'X-Session-ID': sessionId} });
+            const data = await res.json();
+            if(data.error) return;
+
+            document.getElementById('code-train-preview').textContent = data.training_code;
+            document.getElementById('code-predict-preview').textContent = data.inference_code;
+            Prism.highlightAll();
+        }
+
+        function downloadBundle() {
+            window.location.href = `${API_URL}/download_bundle?X-Session-ID=${sessionId}`;
+        }
+
+        async function runXAI() {
+            const res = await fetch(`${API_URL}/xai`, { headers: {'X-Session-ID': sessionId} });
+            const data = await res.json();
+            
+            renderChart('chart-global', data.global_features, 'Impact');
+            
+            if(data.local_features.length > 0) {
+                document.getElementById('local-placeholder').classList.add('hidden');
+                renderChart('chart-local', data.local_features, 'Local Contribution');
+            }
+        }
+
+        function renderChart(id, data, label) {
+            if(charts[id]) charts[id].destroy();
+            const ctx = document.getElementById(id).getContext('2d');
+            charts[id] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(d => d.word),
+                    datasets: [{
+                        label: label,
+                        data: data.map(d => d.score),
+                        backgroundColor: data.map(d => d.score > 0 ? '#0ea5e9' : '#f43f5e'),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { 
+                        x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } }, 
+                        y: { grid: { display: false }, ticks: { color: '#e2e8f0' } } 
+                    }
+                }
+            });
+        }
+        
+        // Init
+        navTo(1);
+    </script>
+</body>
+</html>
